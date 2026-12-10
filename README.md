@@ -36,7 +36,7 @@ omarchy plugin add https://github.com/BryonLewis/omarchy-menu-prefixes
 
   Without it, `file:` search just returns no results (nothing breaks).
 - `wl-copy`, `curl`, `python-gobject` — standard on an Omarchy install already. `python-gobject` is what resolves a file's default application for `file:` results; without it those rows fall back to plain `xdg-open`.
-- **Network access** — currency conversion calls the free [Frankfurter API](https://frankfurter.dev/) (no API key), over HTTPS only.
+- **Network access** — currency conversion calls the free [Frankfurter API](https://frankfurter.dev/) (no API key), over HTTPS only. If it does not answer, the same query goes to `allratestoday.com` (ECB rates, about 30 currencies, no API key).
 
 ### App discovery
 

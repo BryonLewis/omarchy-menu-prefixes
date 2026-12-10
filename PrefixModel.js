@@ -599,17 +599,30 @@ function parseCurrencyQuery(text) {
   return { amount: amount, from: fromCode, to: toCode }
 }
 
-// Parses the response from Frankfurter v2 rate endpoint:
-// https://api.frankfurter.dev/v2/rate/{base}/{quote} -> { "date": "...", "base": "...", "quote": "...", "rate": ... }
+// Rate endpoints in the order they are tried. The second one is only reached
+// when the first returns nothing; it carries ECB rates for about 30 currencies.
+function currencyRateUrls(parsed) {
+  var from = encodeURIComponent(parsed.from)
+  var to = encodeURIComponent(parsed.to)
+  return [
+    "https://api.frankfurter.dev/v2/rate/" + from + "/" + to,
+    "https://allratestoday.com/api/compat/frankfurter/latest?base=" + from + "&symbols=" + to
+  ]
+}
+
+// Parses the response from either rate endpoint:
+// Frankfurter v2 /rate/{base}/{quote} -> { "date": "...", "base": "...", "quote": "...", "rate": ... }
+// fallback /latest?base=&symbols=     -> { "date": "...", "base": "...", "rates": { "{quote}": ... } }
 function parseCurrencyRateResponse(raw, parsed) {
   try {
     var data = typeof raw === "string" ? JSON.parse(raw) : raw
     if (!data || typeof data !== "object") return null
-    var rate = typeof data.rate === "number" ? data.rate : undefined
-    if (typeof rate !== "number" || !isFinite(rate)) return null
     if (!parsed || typeof parsed.amount !== "number" || !isFinite(parsed.amount)) return null
+    var keyed = data.rates && typeof data.rates === "object"
+    var rate = keyed ? data.rates[parsed.to] : data.rate
+    if (typeof rate !== "number" || !isFinite(rate)) return null
     if (String(data.base || "").toUpperCase() !== parsed.from) return null
-    if (String(data.quote || "").toUpperCase() !== parsed.to) return null
+    if (!keyed && String(data.quote || "").toUpperCase() !== parsed.to) return null
     return {
       amount: parsed.amount,
       from: parsed.from,
@@ -647,6 +660,7 @@ if (typeof module !== "undefined" && module.exports) {
     evaluateCalc: evaluateCalc,
     normalizeCurrencyText: normalizeCurrencyText,
     parseCurrencyQuery: parseCurrencyQuery,
+    currencyRateUrls: currencyRateUrls,
     parseCurrencyRateResponse: parseCurrencyRateResponse
   }
 }
