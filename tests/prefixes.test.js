@@ -347,6 +347,25 @@ test("parseCurrencyRateResponse computes rate conversion and handles errors", ()
   assert.equal(PrefixModel.parseCurrencyRateResponse(JSON.stringify({ base: "USD", quote: "EUR", rate: 920.51 }), parsed), null)
 })
 
+test("parseCurrencyRateResponse reads the fallback endpoint shape", () => {
+  const parsed = { amount: 10, from: "USD", to: "EUR" }
+  const body = { amount: 1, base: "USD", date: "2026-08-28", rates: { EUR: 0.5 } }
+  assert.deepEqual(PrefixModel.parseCurrencyRateResponse(JSON.stringify(body), parsed), {
+    amount: 10, from: "USD", to: "EUR", converted: 5, rate: 0.5
+  })
+
+  // A currency the fallback does not carry comes back as an empty table
+  assert.equal(PrefixModel.parseCurrencyRateResponse(JSON.stringify({ ...body, rates: {} }), parsed), null)
+  assert.equal(PrefixModel.parseCurrencyRateResponse(JSON.stringify({ ...body, base: "GBP" }), parsed), null)
+})
+
+test("currencyRateUrls tries Frankfurter first", () => {
+  assert.deepEqual(PrefixModel.currencyRateUrls({ amount: 1, from: "USD", to: "EUR" }), [
+    "https://api.frankfurter.dev/v2/rate/USD/EUR",
+    "https://allratestoday.com/api/compat/frankfurter/latest?base=USD&symbols=EUR"
+  ])
+})
+
 test("mergeConfig keeps defaults for a missing file section", () => {
   const merged = PrefixModel.mergeConfig(PrefixModel.defaultConfig(), { prefixes: { "w:": { kind: "web", url: "https://w/?q={query}" } } })
   assert.equal(merged.file.prefix, "file:")

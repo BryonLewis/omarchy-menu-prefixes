@@ -537,19 +537,21 @@ Item {
     root.currencyPendingQuery = null
     // `from`/`to` are the ISO codes parseCurrencyQuery validated as exactly
     // three letters, and `amount` is a parsed number.
-    var url = "https://api.frankfurter.dev/v2/rate/" + encodeURIComponent(parsed.from) + "/" + encodeURIComponent(parsed.to)
+    var urls = PrefixModel.currencyRateUrls(parsed)
     currencyProc.parsedQuery = parsed
-    // The URL is a positional parameter, not part of the script text. --proto
+    // The URLs are positional parameters, not part of the script text. They are
+    // tried in order and the first one that returns a body wins. --proto
     // and --proto-redir pin the whole exchange to https, so neither the
     // request nor a redirect can be talked down to another scheme, and the
     // response is bounded twice: --max-filesize refuses a declared body over
     // the ceiling, and `head -c` truncates one that arrives chunked without a
     // declared length.
     currencyProc.command = ["bash", "-c",
-      'curl -s --fail --location --proto "=https" --proto-redir "=https"'
+      'for url; do body="$(curl -s --fail --location --proto "=https" --proto-redir "=https"'
       + ' --connect-timeout 3 --max-time 5 --max-filesize ' + root.currencyMaxBytes
-      + ' -- "$1" | head -c ' + root.currencyMaxBytes,
-      "bash", url]
+      + ' -- "$url" | head -c ' + root.currencyMaxBytes + ')";'
+      + ' if [ -n "$body" ]; then printf %s "$body"; break; fi; done',
+      "bash"].concat(urls)
     currencyProc.running = true
   }
 
